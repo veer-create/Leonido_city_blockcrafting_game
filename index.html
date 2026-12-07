@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>Leonida City Sandbox V7 - Advanced Multiplayer Edition</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Trebuchet MS",Arial,sans-serif;color:#fff;user-select:none}canvas{display:block}
@@ -51,6 +51,17 @@ button:hover{background:#5d6aa8}button.big{grid-column:1/3;background:linear-gra
 #chatBox{position:fixed;left:14px;bottom:176px;width:310px;max-width:80vw;z-index:7;background:rgba(8,12,20,.82);border:1px solid rgba(255,140,220,.4);border-radius:8px;font:12px sans-serif;backdrop-filter:blur(4px)}
 #chatHead{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-weight:bold;color:#ff9ae2}#chatHead button{padding:0 8px;font-size:13px}#chatLog{height:150px;overflow-y:auto;padding:4px 8px;line-height:1.4;user-select:text}
 #chatLog .sys{color:#8de8ff;font-style:italic}#chatLog .ts{color:#778;font-size:10px;margin-right:4px}#chatLog .nm{font-weight:bold;margin-right:4px}#chatRow{display:flex;gap:4px;padding:4px}#chatRow input{flex:1;background:#1c2230;color:#fff;border:1px solid #444c60;border-radius:4px;padding:4px 6px}#chatBox.min #chatLog,#chatBox.min #chatRow{display:none}
+html,body{overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#tZone{position:fixed;inset:0;z-index:3;display:none;touch-action:none}#tStickB,#tStickK{position:fixed;display:none;z-index:4;border-radius:50%;pointer-events:none}
+#tStickB{width:112px;height:112px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08)}#tStickK{width:48px;height:48px;background:rgba(255,124,229,.55);border:2px solid rgba(255,255,255,.7)}
+#tActs{position:fixed;right:12px;bottom:64px;z-index:6;display:none;flex-wrap:wrap;justify-content:flex-end;gap:8px;width:230px;touch-action:none}
+#tStrip{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:26;display:none;gap:5px;max-width:78vw;overflow:hidden;touch-action:none}
+.tb{min-width:54px;height:46px;padding:0 8px;border-radius:12px;border:1px solid rgba(255,255,255,.4);background:rgba(20,24,36,.62);color:#fff;font:bold 11px sans-serif;touch-action:none;-webkit-user-select:none}
+.tb.on{background:rgba(255,124,229,.7)}.tb.latched{background:rgba(80,200,120,.7)}#tActs .jump{width:84px;height:84px;border-radius:50%;font-size:14px}#tActs .brk{background:rgba(190,60,60,.6)}
+#tRot{display:none;position:fixed;inset:0;z-index:50;background:#000;color:#fff;align-items:center;justify-content:center;text-align:center;font:16px sans-serif;padding:20px}
+@media(orientation:portrait){#tRot{display:flex}}
+@media(pointer:coarse){#radarWrap{bottom:auto;top:10px;right:10px;left:auto;width:90px;height:90px}#radarCanvas{width:90px;height:90px}#hudTop{top:64px;right:10px;transform:scale(.85);transform-origin:top right}
+#hotbar{transform:translateX(-50%) scale(.78);transform-origin:bottom center;bottom:4px}#chatBox{bottom:auto;top:52px;left:8px;width:260px}#chatLog{height:84px}#mpList{left:auto;right:108px;top:52px}#info{top:52px}.panel{max-height:92vh;overflow:auto}}
 </style></head><body>
 <div id="dmgFlash"></div><div id="crosshair"></div><div id="info"></div><div id="hudTop"></div>
 <div id="radarWrap"><canvas id="radarCanvas" width="152" height="152"></canvas><div id="radarLabel">LEONIDA</div></div>
@@ -746,6 +757,7 @@ const $=id=>document.getElementById(id),SAVE_KEY='mini_minecraft_leonida_v5',GFX
 const SHADER_PACKS=['leonida_vice','realistic_pbr','vice_neon','cinematic_noir','vanilla_fast'];
 const SHADER_NAMES={leonida_vice:'Leonida Tropical Vice',realistic_pbr:'Ultra Realistic PBR',vice_neon:'Vice Nightlife Synthwave',cinematic_noir:'Cinematic Filmic Noir',vanilla_fast:'Vanilla High-FPS'};
 const SHADER_PACK_IDX={leonida_vice:0,realistic_pbr:1,vice_neon:2,cinematic_noir:3,vanilla_fast:4};
+const TOUCH=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||/[?&]touch=1/.test(location.search);
 const PRESETS={
   low:{preset:'low',shaderPack:'vanilla_fast',shadow:'off',texRes:32,renderDist:96,viewDist:320,scale:.8,aa:'off',ao:'off',water:'simple',shader:'basic',aniso:1,vsync:true,fpsLimit:0},
   medium:{preset:'medium',shaderPack:'leonida_vice',shadow:'med',texRes:64,renderDist:144,viewDist:440,scale:1,aa:'fxaa',ao:'vertex',water:'high',shader:'standard',aniso:4,vsync:true,fpsLimit:0},
@@ -758,7 +770,7 @@ window.addEventListener('error',e=>showFatal(e.message+(e.filename?'\n'+e.filena
 function loadThree(i){if(window.THREE){start();return;}if(i>=CDNS.length){showFatal('Three.js failed to load from CDN.');return;}const s=document.createElement('script');s.src=CDNS[i];s.onload=()=>start();s.onerror=()=>loadThree(i+1);document.head.appendChild(s);}
 let toastT=0;function toast(m){const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{t.style.opacity=0;},2300);}
 function detectHardware(r){const cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4,maxTex=r.capabilities.maxTextureSize||4096,webgl2=!!r.capabilities.isWebGL2;let gpu='WebGL GPU';try{const gl=r.getContext(),d=gl.getExtension('WEBGL_debug_renderer_info');if(d)gpu=gl.getParameter(d.UNMASKED_RENDERER_WEBGL)||gpu;}catch(e){}const lo=/swiftshader|llvmpipe|software|mali-4|adreno 3|intel hd/i.test(gpu),hi=/rtx|radeon rx|geforce gtx|apple m|arc|iris xe/i.test(gpu);let rec='medium';if(!webgl2||lo||cores<=2||maxTex<4096)rec='low';else if(hi&&cores>=6&&mem>=8&&maxTex>=8192)rec='high';return{cores,mem,maxTex,webgl2,gpuName:gpu,rec};}
-function loadGfx(hw){try{const r=localStorage.getItem(GFX_KEY);if(r)return Object.assign({},PRESETS.medium,JSON.parse(r));}catch(e){}return Object.assign({},PRESETS[hw.rec==='low'?'low':(hw.rec==='high'?'ultra':'high')]);}
+function loadGfx(hw){try{const r=localStorage.getItem(GFX_KEY);if(r)return Object.assign({},PRESETS.medium,JSON.parse(r));}catch(e){}return Object.assign({},PRESETS[(hw.rec==='low'||TOUCH)?'low':(hw.rec==='high'?'ultra':'high')]);}
 
 function start(){
   const BCOL=[0,0x5f9f35,0x866043,0x7d7d7d,0x66512f,0x3f7a2c,0xa2824e,0xdbcfa3,0x787878,0xc8e6ff,0xa2824e,0x96463a,0x2b7cb3,0xeef5fc,0x8c8780,0x4f3d29,0x245526,0x5c9b38,0xe8b923,0x3f424a,0x333333,0xc79d77,0xf2c94c,0x49e6df,0xc77442,0xd8bc86,0x5e784f,0x7a7f86,0xffaa33,0xffe49e,0xffcf63,0x9fd8f5,0x397c31,0x3e8433,0xff6e24,0,0,0,0,0,0,0,0,0,0,0,0,0x303238,0xe5c044,0x9ea2aa,0x848890,0x4494d4,0x26384e,0xf5d480,0xece8e2,0xf298bc,0x5ccdc4,0xf2d878,0xff40c4,0x38f5ff,0xffb630,0xb648ff,0x5e6876,0x844a30,0xc63030,0x2e60c0,0x30944e,0x745a3e,0x348a30,0x544634,0x2c6234,0x483e2c,0xf0f0f0,0xffe48e,0x40c0e4,0x88603a,0xc05e3a];
@@ -770,6 +782,7 @@ function start(){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   document.body.insertBefore(renderer.domElement,document.body.firstChild);
   const canvas=renderer.domElement;
+  if(TOUCH){let fl=null;Object.defineProperty(document,'pointerLockElement',{get:()=>fl,configurable:true});canvas.requestPointerLock=()=>{if(fl!==canvas){fl=canvas;document.dispatchEvent(new Event('pointerlockchange'));}};document.exitPointerLock=()=>{if(fl){fl=null;document.dispatchEvent(new Event('pointerlockchange'));}};}  // touch screens have no pointer lock: emulate it so every existing lock-gated system keeps working
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();toast('WebGL context lost - restoring...');});
   canvas.addEventListener('webglcontextrestored',()=>{toast('WebGL restored!');resizeTargets();});
 
@@ -1613,6 +1626,45 @@ function start(){
   $('chatSend').addEventListener('click',()=>{chatSubmit();chatIn.focus();});
   $('chatMin').addEventListener('click',()=>{const b=$('chatBox');b.classList.toggle('min');if(!b.classList.contains('min'))$('chatUnread').textContent='';});
   document.addEventListener('keydown',e=>{if(window.chatTyping)return;if(e.code==='Enter'&&document.pointerLockElement===canvas)chatFocus();if(e.code==='Tab'&&mpCore&&mpCore.C.role){e.preventDefault();const L=$('mpList');L.style.display=L.style.display==='none'?'block':'none';mpRefreshUI();}});
+  // ===== TOUCH CONTROLS (phones / tablets): floating joystick, drag-to-look, tap=place, hold=break =====
+  if(TOUCH){
+    const mkEl=(tag,id,cls,html)=>{const e=document.createElement(tag);if(id)e.id=id;if(cls)e.className=cls;if(html!=null)e.innerHTML=html;document.body.appendChild(e);return e;};
+    const zone=mkEl('div','tZone'),stickB=mkEl('div','tStickB'),stickK=mkEl('div','tStickK'),acts=mkEl('div','tActs'),strip=mkEl('div','tStrip'),rot=mkEl('div','tRot','', 'Rotate your device to landscape to play');
+    const SENS=.0052,R=56;let moveId=null,mox=0,moy=0,lookId=null,lx=0,ly=0,lsx=0,lsy=0,lt0=0,moved=false,lpTimer=0,lp=false,sprintLatch=false;
+    const press=(c,v)=>{keys[c]=v;},tapKey=c=>{document.dispatchEvent(new KeyboardEvent('keydown',{code:c,bubbles:true}));document.dispatchEvent(new KeyboardEvent('keyup',{code:c,bubbles:true}));};
+    const setMove=(dx,dy)=>{const m=Math.hypot(dx,dy);press('KeyW',dy<-R*.3);press('KeyS',dy>R*.3);press('KeyA',dx<-R*.3);press('KeyD',dx>R*.3);press('ShiftLeft',sprintLatch||m>R*.97);};
+    const stopMove=()=>{moveId=null;stickB.style.display=stickK.style.display='none';for(const c of['KeyW','KeyS','KeyA','KeyD'])press(c,false);press('ShiftLeft',sprintLatch);};
+    const endLook=(tapOk)=>{clearTimeout(lpTimer);if(lp){mouseDown[0]=false;lp=false;}else if(tapOk&&!moved&&performance.now()-lt0<320&&document.pointerLockElement===canvas){mouseDown[2]=false;rightClickAction();}lookId=null;};
+    zone.addEventListener('touchstart',e=>{e.preventDefault();for(const t of e.changedTouches){
+      if(t.clientX<innerWidth*.45&&moveId===null){moveId=t.identifier;mox=t.clientX;moy=t.clientY;stickB.style.cssText='display:block;left:'+(mox-R)+'px;top:'+(moy-R)+'px';stickK.style.cssText='display:block;left:'+(mox-24)+'px;top:'+(moy-24)+'px';}
+      else if(lookId===null){lookId=t.identifier;lx=lsx=t.clientX;ly=lsy=t.clientY;lt0=performance.now();moved=false;clearTimeout(lpTimer);lpTimer=setTimeout(()=>{if(lookId!==null&&!moved){lp=true;mouseDown[0]=true;actionTimer=0;leftClickAction();}},380);}}},{passive:false});
+    zone.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){
+      if(t.identifier===moveId){let dx=t.clientX-mox,dy=t.clientY-moy;const m=Math.hypot(dx,dy);if(m>R){dx*=R/m;dy*=R/m;}stickK.style.left=(mox+dx-24)+'px';stickK.style.top=(moy+dy-24)+'px';setMove(dx,dy);}
+      else if(t.identifier===lookId){const dx=t.clientX-lx,dy=t.clientY-ly;lx=t.clientX;ly=t.clientY;if(!moved&&Math.hypot(t.clientX-lsx,t.clientY-lsy)>10){moved=true;if(!lp)clearTimeout(lpTimer);}
+        if(document.pointerLockElement===canvas){P.yaw-=dx*SENS;P.pitch=Math.max(-1.5533,Math.min(1.5533,P.pitch-dy*SENS));}}}},{passive:false});
+    const up=e=>{e.preventDefault();for(const t of e.changedTouches){if(t.identifier===moveId)stopMove();else if(t.identifier===lookId)endLook(e.type==='touchend');}};
+    zone.addEventListener('touchend',up,{passive:false});zone.addEventListener('touchcancel',up,{passive:false});
+    const btn=(host,label,cls,down,upf)=>{const b=document.createElement('button');b.className='tb '+(cls||'');b.innerHTML=label;
+      b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();b.classList.add('on');down&&down(b);},{passive:false});
+      const end=e=>{e.preventDefault();b.classList.remove('on');upf&&upf(b);};b.addEventListener('touchend',end,{passive:false});b.addEventListener('touchcancel',end,{passive:false});host.appendChild(b);return b;};
+    const hold=(host,label,code,cls)=>btn(host,label,cls,()=>press(code,true),()=>press(code,false));
+    const tap=(host,label,fn,cls)=>btn(host,label,cls,fn);
+    hold(acts,'JUMP','Space','jump');hold(acts,'DOWN','KeyQ','down');
+    btn(acts,'BREAK','brk',()=>{mouseDown[0]=true;actionTimer=0;leftClickAction();},()=>{mouseDown[0]=false;});
+    tap(acts,'USE',()=>rightClickAction(),'use');
+    tap(acts,'SPRINT',b=>{sprintLatch=!sprintLatch;press('ShiftLeft',sprintLatch);b.classList.toggle('latched',sprintLatch);},'spr');
+    const menu=()=>{if(uiOpen)closeUI();else if(mapOpen)closeMap();else document.exitPointerLock();};
+    tap(strip,'MENU',menu);tap(strip,'BAG',()=>tapKey('KeyE'));tap(strip,'MAP',()=>tapKey('KeyM'));tap(strip,'FLY',()=>tapKey('KeyF'));tap(strip,'CAR',()=>tapKey('KeyV'));tap(strip,'CAR TYPE',()=>tapKey('KeyG'));
+    tap(strip,'CHAT',()=>{if(mpCore&&mpCore.C.role)chatFocus();else toast('Host or join a multiplayer game to chat');});tap(strip,'PLAYERS',()=>tapKey('Tab'));tap(strip,'DAY/NIGHT',()=>tapKey('KeyN'));
+    const goFs=()=>{const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(f&&!document.fullscreenElement&&!document.webkitFullscreenElement)try{const r=f.call(d);if(r&&r.catch)r.catch(()=>{});}catch(e){}};
+    const bf=document.createElement('button');bf.id='bFs';bf.textContent='Fullscreen';bf.addEventListener('click',goFs);$('menuBtns').appendChild(bf);
+    $('bPlay').addEventListener('click',goFs);
+    setInterval(()=>{const lock=document.pointerLockElement===canvas,vis=playing&&$('overlay').style.display==='none'&&$('gfxUI').style.display!=='flex';
+      zone.style.display=lock?'block':'none';acts.style.display=lock?'flex':'none';strip.style.display=vis?'flex':'none';
+      if(!lock&&moveId!==null)stopMove();if(!lock&&lookId!==null)endLook(false);},150);
+    window.addEventListener('contextmenu',e=>e.preventDefault());
+    const tip=$('status');if(tip&&tip.parentNode){const h=document.createElement('div');h.style.cssText='font-size:12px;color:#ffd27c;margin:6px 0';h.textContent='Touch: left thumb = move, right thumb = look, tap = place/use, hold = break. Use the buttons on screen for jump, fly, vehicles, map and chat.';tip.parentNode.insertBefore(h,tip.nextSibling);}
+  }
   applyGfxSettings();$('status').textContent='Generating 512x512x96 Leonida City...';
   setTimeout(()=>{
     let loaded=false;
